@@ -67,10 +67,12 @@ export type Region = {x1: number, x2: number, y1: number, y2: number};
  * @returns true if the distance from loc to closest point in Region is > than dist
  */
 export const distanceMoreThan = (loc: Location, region: Region, dist: number): boolean => {
-  // TODO: implement this in Task 3
-
-  // Remove, just here to avoid "declared but never read" errors
-  console.log(loc, region, dist);
-
-  return false;
+  // Determine the closest x coordinate within the region
+  const closestX = loc.x < region.x1 ? region.x1 : (loc.x > region.x2 ? region.x2 : loc.x);
+  // Determine the closest y coordinate within the region
+  const closestY = loc.y < region.y1 ? region.y1 : (loc.y > region.y2 ? region.y2 : loc.y);
+  // Calculate the squared distance from loc to the closest point
+  const sqDist = squaredDistance(loc, { x: closestX, y: closestY });
+  // Compare squared distance to (dist)^2 to avoid a square root
+  return sqDist > dist * dist;
 }

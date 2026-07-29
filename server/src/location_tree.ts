@@ -1,6 +1,4 @@
-import {
-  Location, Region, centroid
-} from "./locations";
+import {Location, Region, centroid, distanceMoreThan,squaredDistance} from "./locations";
 
 
 /** Organizes locations into quadrants in s tree structure */
@@ -116,8 +114,99 @@ export const NO_INFO: ClosestInfo = {loc: undefined, dist: Infinity};
 export const closestInTree =
     (tree: LocationTree, loc: Location, bounds: Region, closest: ClosestInfo): ClosestInfo => {
   // TODO: implement in Task 4
+  if(distanceMoreThan(loc,bounds, closest.dist)){
+    return closest;
+  }
 
-  // Remove, just here to avoid "declared but never read" errors
-  console.log(tree, loc, bounds); 
+  if(tree.kind === "empty"){
+    return closest;
+  } else if(tree.kind === "single"){
+    const squared = squaredDistance(loc, tree.loc);
+        const result = Math.sqrt(squared);
+        if (result < closest.dist) {
+          return { loc: tree.loc, dist: result };
+        } else {
+          return closest;
+        }
+  } else if(tree.kind === "split"){
+    const currLocation = tree.at;
+    // Define quadrant bounds based on the current bounds and split point m.
+    const nwBounds: Region = { x1: bounds.x1, x2: currLocation.x, y1: bounds.y1, y2: currLocation.y };
+    const neBounds: Region = { x1: currLocation.x, x2: bounds.x2, y1: bounds.y1, y2: currLocation.y };
+    const swBounds: Region = { x1: bounds.x1, x2: currLocation.x, y1: currLocation.y, y2: bounds.y2 };
+    const seBounds: Region = { x1: currLocation.x, x2: bounds.x2, y1: currLocation.y, y2: bounds.y2 };
+
+    let currentClosest = closest;
+
+    // Eight cases based on the relative position of loc to m:
+    // Case 1: loc.x < m.x and loc.y < m.y (strictly NW of m)
+    if (loc.x < currLocation.x && loc.y < currLocation.y) {
+      currentClosest = closestInTree(tree.nw, loc, nwBounds, currentClosest);
+      currentClosest = closestInTree(tree.ne, loc, neBounds, currentClosest);
+      currentClosest = closestInTree(tree.sw, loc, swBounds, currentClosest);
+      currentClosest = closestInTree(tree.se, loc, seBounds, currentClosest);
+    }
+    // Case 2: loc.x < m.x and loc.y > m.y (strictly SW of m)
+    else if (loc.x < currLocation.x && loc.y > currLocation.y) {
+      currentClosest = closestInTree(tree.sw, loc, swBounds, currentClosest);
+      currentClosest = closestInTree(tree.se, loc, seBounds, currentClosest);
+      currentClosest = closestInTree(tree.nw, loc, nwBounds, currentClosest);
+      currentClosest = closestInTree(tree.ne, loc, neBounds, currentClosest);
+    }
+    // Case 3: loc.x > m.x and loc.y < m.y (strictly NE of m)
+    else if (loc.x > currLocation.x && loc.y < currLocation.y) {
+      currentClosest = closestInTree(tree.ne, loc, neBounds, currentClosest);
+      currentClosest = closestInTree(tree.nw, loc, nwBounds, currentClosest);
+      currentClosest = closestInTree(tree.se, loc, seBounds, currentClosest);
+      currentClosest = closestInTree(tree.sw, loc, swBounds, currentClosest);
+    }
+    // Case 4: loc.x > m.x and loc.y > m.y (strictly SE of m)
+    else if (loc.x > currLocation.x && loc.y > currLocation.y) {
+      currentClosest = closestInTree(tree.se, loc, seBounds, currentClosest);
+      currentClosest = closestInTree(tree.sw, loc, swBounds, currentClosest);
+      currentClosest = closestInTree(tree.ne, loc, neBounds, currentClosest);
+      currentClosest = closestInTree(tree.nw, loc, nwBounds, currentClosest);
+    }
+    // Case 5: loc.x === m.x and loc.y < m.y (exactly above m)
+    else if (loc.x === currLocation.x && loc.y < currLocation.y) {
+      // When directly above, search the two northern quadrants first.
+      currentClosest = closestInTree(tree.nw, loc, nwBounds, currentClosest);
+      currentClosest = closestInTree(tree.ne, loc, neBounds, currentClosest);
+      currentClosest = closestInTree(tree.sw, loc, swBounds, currentClosest);
+      currentClosest = closestInTree(tree.se, loc, seBounds, currentClosest);
+    }
+    // Case 6: loc.x === m.x and loc.y > m.y (exactly below m)
+    else if (loc.x === currLocation.x && loc.y > currLocation.y) {
+      // When directly below, search the two southern quadrants first.
+      currentClosest = closestInTree(tree.sw, loc, swBounds, currentClosest);
+      currentClosest = closestInTree(tree.se, loc, seBounds, currentClosest);
+      currentClosest = closestInTree(tree.nw, loc, nwBounds, currentClosest);
+      currentClosest = closestInTree(tree.ne, loc, neBounds, currentClosest);
+    }
+    // Case 7: loc.x < m.x and loc.y === m.y (exactly to the left of m)
+    else if (loc.x < currLocation.x && loc.y === currLocation.y) {
+      // When directly left, search the two western quadrants first.
+      currentClosest = closestInTree(tree.nw, loc, nwBounds, currentClosest);
+      currentClosest = closestInTree(tree.sw, loc, swBounds, currentClosest);
+      currentClosest = closestInTree(tree.ne, loc, neBounds, currentClosest);
+      currentClosest = closestInTree(tree.se, loc, seBounds, currentClosest);
+    }
+    // Case 8: loc.x > m.x and loc.y === m.y (exactly to the right of m)
+    else if (loc.x > currLocation.x && loc.y === currLocation.y) {
+      // When directly right, search the two eastern quadrants first.
+      currentClosest = closestInTree(tree.ne, loc, neBounds, currentClosest);
+      currentClosest = closestInTree(tree.se, loc, seBounds, currentClosest);
+      currentClosest = closestInTree(tree.nw, loc, nwBounds, currentClosest);
+      currentClosest = closestInTree(tree.sw, loc, swBounds, currentClosest);
+    }
+    // Fallback: loc is exactly at m (degenerate case)
+    else {
+      currentClosest = closestInTree(tree.nw, loc, nwBounds, currentClosest);
+      currentClosest = closestInTree(tree.ne, loc, neBounds, currentClosest);
+      currentClosest = closestInTree(tree.sw, loc, swBounds, currentClosest);
+      currentClosest = closestInTree(tree.se, loc, seBounds, currentClosest);
+    }
+    return currentClosest;
+  }
   return closest;
 };

@@ -3,7 +3,8 @@ import * as httpMocks from 'node-mocks-http';
 import { BUILDINGS, parseEdges } from './campus';
 import {
     clearDataForTesting, getBuildings, getUserData, getShortestPath,
-    setUserData
+    setUserData,setFriends
+    //,getFriends
   } from './routes';
 import { readFileSync } from 'fs';
 
@@ -14,6 +15,9 @@ parseEdges(content.split("\n"));
 
 describe('routes', function() {
   // TODO: add or update tests to verify you can set and get friends in task 5
+  afterEach(function() {
+    clearDataForTesting();
+  });
 
   it('data_schedule', function() {
     const req1 = httpMocks.createRequest(
@@ -30,7 +34,7 @@ describe('routes', function() {
     const res2 = httpMocks.createResponse();
     getUserData(req2, res2);
     assert.deepStrictEqual(res2._getStatusCode(), 200);
-    assert.deepStrictEqual(res2._getData(), {schedule: []});
+    assert.deepStrictEqual(res2._getData(), { schedule: [], friends: [] });//assert.deepStrictEqual(res2._getData(), {schedule: []});
 
     const req3 = httpMocks.createRequest(
         {method: 'POST', url: '/api/userData', body: {}});
@@ -64,7 +68,8 @@ describe('routes', function() {
             {hour: "9:30", location: "MLR", desc: "GREEK 101"},
             {hour: "10:30", location: "CS2", desc: "CSE 989"},
             {hour: "11:30", location: "HUB", desc: "nom nom"},
-        ]
+        ],
+        friends: []
     });
 
     clearDataForTesting();
@@ -79,7 +84,8 @@ describe('routes', function() {
     assert.deepStrictEqual(res1._getData(), {buildings: BUILDINGS});
   });
 
-  it('getShortestPath', function() {
+  it('getShortestPath with nearby friend info', function() {
+
     const req1 = httpMocks.createRequest(
         {method: 'GET', url: '/api/shortestPath', query: {}});
     const res1 = httpMocks.createResponse();
@@ -138,6 +144,70 @@ describe('routes', function() {
     assert.deepStrictEqual(res7._getData().nearby, []);
 
     // TODO: improve this test to include "nearby" results in Task 5
+    const reqSetAlice = httpMocks.createRequest({
+        method: 'POST',
+        url: '/api/setData',
+        body: {
+          user: "Alice",
+          schedule: [
+            { hour: "9:30", location: "MLR", desc: "PHYS 101" },
+            { hour: "10:30", location: "CS2", desc: "CSE 101" },
+            { hour: "11:30", location: "HUB", desc: "lunch" }
+          ]
+        }
+    });
+
+    const resSetAlice = httpMocks.createResponse();
+    setUserData(reqSetAlice, resSetAlice);
+    assert.deepStrictEqual(resSetAlice._getStatusCode(), 200);
+
+    const reqSetFriends = httpMocks.createRequest({
+        method: 'POST',
+        url: '/api/setFriends',
+        body: { user: "Kevin", friends: ["Alice"] }
+    });
+
+    const resSetFriends = httpMocks.createResponse();
+    setFriends(reqSetFriends, resSetFriends);
+    assert.deepStrictEqual(resSetFriends._getStatusCode(), 200);
+    assert.deepStrictEqual(resSetFriends._getData(), { saved: true, newFriends : ["Alice"] });
+    
+    const reqSetFriendsOtherWay = httpMocks.createRequest({
+      method: 'POST',
+      url: '/api/setFriends',
+      body: { user: "Alice", friends: ["Kevin"] }
+    });
+
+    const resSetFriendsOtherWay = httpMocks.createResponse();
+    setFriends(reqSetFriendsOtherWay, resSetFriendsOtherWay);
+
+
+    const req8 = httpMocks.createRequest({
+        method: 'GET',
+        url: '/api/shortestPath',
+        query: { user: "Kevin", hour: "10:30" }
+    });
+
+    const res8 = httpMocks.createResponse();
+    getShortestPath(req8, res8);
+    assert.deepStrictEqual(res8._getStatusCode(), 200);
+    const data = res8._getData();
+
+    assert.deepStrictEqual(data.found, true);
+    assert.strictEqual(Array.isArray(data.path), true);
+    assert.strictEqual(data.path.length > 0, true);
+    assert.strictEqual(Array.isArray(data.nearby), true);
+
+    let aliceRecord;
+    for (const record of data.nearby) {
+        if (record.friend === "Alice") {
+          aliceRecord = record;
+          break;
+        }
+      }
+    
+    assert.deepStrictEqual(aliceRecord !== undefined, true);
+
   });
 
 });

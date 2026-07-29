@@ -6,7 +6,8 @@ import { ScheduleEditor } from './ScheduleEditor';
 import { MapViewer } from './MapViewer';
 import { isRecord } from './record';
 import { EventStart, jsonifySchedule, parseSchedule, Schedule } from './schedule';
-
+import { FriendsEditor } from './FriendsEditor';
+import { parseFriends,jsonifyFriends } from './friends';
 
 type AppProps = {};  // no props
 
@@ -16,6 +17,7 @@ type AppState = {
   schedule?: Schedule;
   saved?: boolean;
   show: "log-in" | "edit";         // page displayed
+  friends?: string[];
 };
 
 
@@ -52,6 +54,10 @@ export class App extends Component<AppProps, AppState> {
           <ScheduleEditor user={this.state.user} buildings={buildings} schedule={this.state.schedule}
             doAddClick={this.doEventAddClick} doRemoveClick={this.doEventRemoveClick}/>
           {/* TODO: Insert FriendEditor component here */}
+          <FriendsEditor 
+            friends={this.state.friends || []}
+            onUpdateFriends={this.doUpdateFriendsClick}
+          />
         </div>
         <MapViewer user={this.state.user} buildings={this.state.buildings} schedule={this.state.schedule}/>
       </div>;
@@ -135,7 +141,8 @@ export class App extends Component<AppProps, AppState> {
     }
 
     const schedule = parseSchedule(data.schedule);
-    this.setState({show: "edit", schedule});
+    const friends: string[] = Array.isArray(data.friends) ? data.friends : [];
+    this.setState({show: "edit", schedule,friends });
   }
 
   doGetDataError = (msg: string): void => {
@@ -197,5 +204,48 @@ export class App extends Component<AppProps, AppState> {
 
   doSaveError = (msg: string): void => {
     console.error("error while fetching '/api/setData', ", msg);
+  }
+
+
+  doUpdateFriendsClick = (newFriends: string[]): void => {
+    // Make a POST request to /api/setFriends to update the friend list.
+
+    fetch("/api/setFriends", {
+      method: "POST",
+      body: JSON.stringify({ user: this.state.user, friends: jsonifyFriends(newFriends) }),
+      headers: { 'Content-Type': 'application/json' }
+    }).then(this.doUpdateFriendRespClick)
+      .catch((err) => console.error("Failed to update friends", err));
+  }
+
+
+  doUpdateFriendRespClick = (res: Response): void => {
+    if (res.status !== 200) {
+      res.text()
+        .then((msg) => this.doCatchFriendClick(`bad status code ${res.status}: ${msg}`))
+        .catch(() => this.doCatchFriendClick("Failed to parse error response message"));
+    } else {
+      res.json()
+        .then(this.doUpdateFriendJson)
+        .catch(() => this.doCatchFriendClick("Failed to parse response data as JSON"));
+    }
+  }
+
+  doUpdateFriendJson = (data: unknown): void =>{
+    if (!isRecord(data) || typeof data.saved !== "boolean") {
+      this.doCatchFriendClick("response is not in expected form");
+      return;
+    }
+    if (data.saved && data.newFriends !== undefined) {
+      console.log("here in updatejson");
+      this.setState({ friends: Array.isArray(data.newFriends) ? parseFriends(data.newFriends) : undefined 
+      });
+    }
+  }
+
+
+
+  doCatchFriendClick = (msg: string): void =>{
+    console.error("Failed to update friends", msg);
   }
 }
